@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>开心消消乐 网页版</title>
+    <style>
+        *{margin:0;padding:0;box-sizing:border-box;}
+        body{font-family:微软雅黑;background:#f8e8ff;}
+        .home{width:100%;height:100vh;background:linear-gradient(45deg,#ff9ed8,#84a9ff);display:flex;flex-direction:column;align-items:center;justify-content:center;}
+        .home h1{font-size:60px;color:#fff;text-shadow:3px 3px 10px #0003;margin-bottom:30px;}
+        .startBtn{padding:15px 50px;font-size:22px;border:none;border-radius:50px;background:#fff;color:#ff5599;font-weight:bold;cursor:pointer;transition:0.3s;}
+        .startBtn:hover{transform:scale(1.08);box-shadow:0 8px 20px #0002;}
+        .gamePage{display:none;width:100%;min-height:100vh;background:linear-gradient(135deg,#667eea,#764ba2);flex-direction:column;align-items:center;justify-content:center;padding:20px;}
+        .gamePage h2{color:white;font-size:32px;margin-bottom:10px;}
+        .info-bar{color:#fff;font-size:18px;margin-bottom:15px;display:flex;gap:40px;}
+        #game-board{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;background:rgba(255,255,255,0.2);padding:8px;border-radius:10px;}
+        .cell{width:50px;height:50px;background:rgba(255,255,255,0.8);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:30px;cursor:pointer;user-select:none;transition:0.15s;}
+        .cell.selected{transform:scale(1.1);box-shadow:0 0 15px #fff;}
+        .backBtn{margin-top:20px;padding:10px 30px;border:none;border-radius:25px;background:#fff;color:#764ba2;font-size:16px;cursor:pointer;}
+    </style>
+</head>
+<body>
+<div class="home" id="homePage">
+    <h1>🥳 开心消消乐</h1>
+    <button class="startBtn" onclick="goGame()">开始游戏</button>
+</div>
+<div class="gamePage" id="gamePage">
+    <h2>开心消消乐游戏中</h2>
+    <div class="info-bar">
+        <div>分数：<span id="score">0</span></div>
+        <div>剩余步数：<span id="moves">30</span></div>
+    </div>
+    <div id="game-board"></div>
+    <button class="backBtn" onclick="goHome()">返回首页</button>
+</div>
+<script>
+function goGame(){document.getElementById('homePage').style.display='none';document.getElementById('gamePage').style.display='flex';}
+function goHome(){document.getElementById('gamePage').style.display='none';document.getElementById('homePage').style.display='flex';}
+const ROWS=7,COLS=7;
+const TYPES=['🍎','🍊','🍋','🍇','🍓','🍑'];
+let board=[],selectedCell=null,score=0,moves=30;
+const gameBoard=document.getElementById('game-board');
+const scoreEl=document.getElementById('score');
+const movesEl=document.getElementById('moves');
+function initBoard(){
+    board=[];
+    for(let r=0;r<ROWS;r++){
+        board[r]=[];
+        for(let c=0;c<COLS;c++){
+            do{board[r][c]=getRandomType();}while(hasInitialMatch(r,c));
+        }
+    }
+}
+function getRandomType(){return TYPES[Math.floor(Math.random()*TYPES.length)];}
+function hasInitialMatch(row,col){
+    if(col>=2&&board[row][col-1]===board[row][col]&&board[row][col-2]===board[row][col])return true;
+    if(row>=2&&board[row-1][col]===board[row][col]&&board[row-2][col]===board[row][col])return true;
+    return false;
+}
+function renderBoard(){
+    gameBoard.innerHTML='';
+    for(let r=0;r<ROWS;r++){
+        for(let c=0;c<COLS;c++){
+            let cell=document.createElement('div');
+            cell.className='cell';
+            cell.dataset.row=r;
+            cell.dataset.col=c;
+            cell.textContent=board[r][c];
+            cell.onclick=()=>handleClick(r,c);
+            gameBoard.appendChild(cell);
+        }
+    }
+    scoreEl.textContent=score;
+    movesEl.textContent=moves;
+}
+function handleClick(row,col){
+    if(moves<=0)return;
+    let cells=document.querySelectorAll('.cell');
+    let idx=row*COLS+col;
+    if(!selectedCell){
+        selectedCell={row,col};
+        cells[idx].classList.add('selected');
+    }else{
+        let prevIdx=selectedCell.row*COLS+selectedCell.col;
+        cells[prevIdx].classList.remove('selected');
+        let isAdj=Math.abs(selectedCell.row-row)+Math.abs(selectedCell.col-col)===1;
+        if(isAdj){
+            swap(selectedCell.row,selectedCell.col,row,col);
+            moves--;
+            scoreEl.textContent=score;
+            let mat=findAllMatches();
+            if(mat.length>0)processMatch();
+            else swap(selectedCell.row,selectedCell.col,row,col);
+        }
+        selectedCell=null;
+    }
+}
+function swap(r1,c1,r2,c2){[board[r1][c1],board[r2][c2]]=[board[r2][c2],board[r1][c1]];renderBoard();}
+function findAllMatches(){
+    let set=new Set();
+    for(let r=0;r<ROWS;r++){
+        for(let c=0;c<COLS-2;c++){
+            let t=board[r][c];
+            if(t&&t===board[r][c+1]&&t===board[r][c+2]){
+                let k=c;while(k<COLS&&board[r][k]===t)set.add(r+','+k),k++;
+            }
+        }
+    }
+    for(let c=0;c<COLS;c++){
+        for(let r=0;r<ROWS-2;r++){
+            let t=board[r][c];
+            if(t&&t===board[r+1][c]&&t===board[r+2][c]){
+                let k=r;while(k<ROWS&&board[k][c]===t)set.add(k+','+c),k++;
+            }
+        }
+    }
+    return Array.from(set).map(x=>{let [a,b]=x.split(',');return {row:+a,col:+b};});
+}
+async function processMatch(){
+    let m=findAllMatches();
+    while(m.length>0){
+        score+=m.length*10;
+        scoreEl.textContent=score;
+        m.forEach(p=>board[p.row][p.col]=null);
+        renderBoard();
+        await sleep(200);
+        dropFill();
+        renderBoard();
+        await sleep(200);
+        m=findAllMatches();
+    }
+}
+function dropFill(){
+    for(let c=0;c<COLS;c++){
+        let p=ROWS-1;
+        for(let r=ROWS-1;r>=0;r--){
+            if(board[r][c]!==null){
+                if(p!==r)board[p][c]=board[r][c],board[r][c]=null;
+                p--;
+            }
+        }
+        for(let r=p;r>=0;r--)board[r][c]=getRandomType();
+    }
+}
+function sleep(ms){return new Promise(res=>setTimeout(res,ms));}
+initBoard();renderBoard();
+</script>
+</body>
+</html>
